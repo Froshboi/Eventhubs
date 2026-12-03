@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { sendSuccessfulPaymentEmails } from "../_shared/ticket-emails.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -26,94 +27,6 @@ function escapeHtml(value: string) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
-
-async function sendTicketConfirmation(
-  supabase: ReturnType<typeof createClient>,
-  reference: string,
-  resendApiKey: string,
-  fromEmail: string,
-) {
-  const { data: confirmedOrder, error: confirmedOrderError } = await supabase
-    .from("orders")
-    .select(
-      `
-      email,
-      full_name,
-      confirmation_email_sent_at,
-      event:events(title),
-      tickets(serial, tier:ticket_tiers(name))
-    `,
-    )
-    .eq("payment_reference", reference)
-    .maybeSingle();
-
-  if (confirmedOrderError) throw confirmedOrderError;
-  if (!confirmedOrder) throw new Error("Paid Paystack order not found");
-  if (confirmedOrder.confirmation_email_sent_at) return;
-  if (
-    typeof confirmedOrder.email !== "string" ||
-    typeof confirmedOrder.full_name !== "string"
-  ) {
-    throw new Error("Paid Paystack order is missing buyer details");
-  }
-
-  const eventValue = confirmedOrder.event;
-  const eventRecord = Array.isArray(eventValue) ? eventValue[0] : eventValue;
-  const eventName =
-    isRecord(eventRecord) && typeof eventRecord.title === "string"
-      ? eventRecord.title
-      : "your event";
-  const tickets = Array.isArray(confirmedOrder.tickets)
-    ? confirmedOrder.tickets
-    : [];
-  const ticketDetails = tickets
-    .map((ticket: unknown) => {
-      if (!isRecord(ticket) || typeof ticket.serial !== "string") return null;
-      const tier = Array.isArray(ticket.tier) ? ticket.tier[0] : ticket.tier;
-      const tierName =
-        isRecord(tier) && typeof tier.name === "string" ? tier.name : "Ticket";
-      return {
-        serial: ticket.serial,
-        html: `<li>${escapeHtml(tierName)}: <strong>${escapeHtml(ticket.serial)}</strong></li>`,
-      };
-    })
-    .filter(
-      (ticket): ticket is { serial: string; html: string } => ticket !== null,
-    )
-    .sort((left, right) => left.serial.localeCompare(right.serial));
-
-  if (ticketDetails.length === 0) {
-    throw new Error("Paid Paystack order has no tickets to email");
-  }
-
-  const emailResponse = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendApiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": `paystack-ticket-${reference}`,
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [confirmedOrder.email],
-      subject: `Your ticket for ${eventName.replace(/[\r\n]/g, " ")}`,
-      html: `<p>Hi ${escapeHtml(confirmedOrder.full_name)},</p><p>Your payment is confirmed for <strong>${escapeHtml(eventName)}</strong>. Your ticket${ticketDetails.length === 1 ? " is" : "s are"} included in this email.</p><ul>${ticketDetails.map((ticket) => ticket.html).join("")}</ul><p>View your tickets anytime on EventsHub: <a href="https://eventhubs.name.ng/my-tickets">My Tickets</a>.</p>`,
-    }),
-  });
-  if (!emailResponse.ok) {
-    throw new Error(
-      `Ticket confirmation email failed (${emailResponse.status})`,
-    );
-  }
-
-  const { error: emailUpdateError } = await supabase
-    .from("orders")
-    .update({ confirmation_email_sent_at: new Date().toISOString() })
-    .eq("payment_reference", reference)
-    .is("confirmation_email_sent_at", null);
-
-  if (emailUpdateError) throw emailUpdateError;
 }
 
 Deno.serve(async (request: Request) => {
@@ -183,7 +96,6 @@ Deno.serve(async (request: Request) => {
         payment_status,
         payment_reference,
         payment_status_email_sent_at,
-        confirmation_email_sent_at,
         event:events(title)
       `,
       )
@@ -200,13 +112,17 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ error: "Paystack order not found" }, 404);
     }
     if (order.payment_status === "paid") {
-      await sendTicketConfirmation(
+      const emailResults = await sendSuccessfulPaymentEmails(
         supabase,
-        reference,
+        orderId,
         resendApiKey,
         fromEmail,
       );
-      return jsonResponse({ outcome: "success", emailSent: true });
+      return jsonResponse({
+        outcome: "success",
+        emailSent: emailResults.buyerEmailSent,
+        organizerEmailSent: emailResults.organizerEmailSent,
+      });
     }
     if (order.payment_status !== "pending") {
       return jsonResponse({ outcome: "pending", emailSent: false });
@@ -252,13 +168,17 @@ Deno.serve(async (request: Request) => {
       );
       if (fulfillError) throw fulfillError;
 
-      await sendTicketConfirmation(
+      const emailResults = await sendSuccessfulPaymentEmails(
         supabase,
-        reference,
+        orderId,
         resendApiKey,
         fromEmail,
       );
-      return jsonResponse({ outcome: "success", emailSent: true });
+      return jsonResponse({
+        outcome: "success",
+        emailSent: emailResults.buyerEmailSent,
+        organizerEmailSent: emailResults.organizerEmailSent,
+      });
     }
     if (transaction.status !== "failed" && transaction.status !== "abandoned") {
       return jsonResponse({ outcome: "pending", emailSent: false });

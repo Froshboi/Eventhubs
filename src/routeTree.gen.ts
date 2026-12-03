@@ -22,6 +22,7 @@ import { Route as AuthenticatedAdminOrganizerIdRouteImport } from './routes/_aut
 import { Route as AuthenticatedAdminPayoutsRouteImport } from './routes/_authenticated/admin.payouts'
 import { Route as AuthenticatedCheckoutEventIdRouteImport } from './routes/_authenticated/checkout.$eventId'
 import { Route as AuthenticatedConfirmationOrderIdRouteImport } from './routes/_authenticated/confirmation.$orderId'
+import { Route as AuthenticatedScanSerialRouteImport } from './routes/_authenticated/scan.$serial'
 import { Route as AuthenticatedOrganizerEventsNewRouteImport } from './routes/_authenticated/organizer_.events.new'
 import { Route as AuthenticatedOrganizerEventsIdEditRouteImport } from './routes/_authenticated/organizer_.events.$id.edit'
 import { Route as AuthenticatedOrganizerEventsIdScanRouteImport } from './routes/_authenticated/organizer_.events.$id.scan'
@@ -94,6 +95,11 @@ const AuthenticatedConfirmationOrderIdRoute =
     path: '/confirmation/$orderId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedScanSerialRoute = AuthenticatedScanSerialRouteImport.update({
+  id: '/scan/$serial',
+  path: '/scan/$serial',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedOrganizerEventsNewRoute =
   AuthenticatedOrganizerEventsNewRouteImport.update({
     id: '/organizer_/events/new',
@@ -126,6 +132,7 @@ export interface FileRoutesByFullPath {
   '/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
   '/checkout/$eventId': typeof AuthenticatedCheckoutEventIdRoute
   '/confirmation/$orderId': typeof AuthenticatedConfirmationOrderIdRoute
+  '/scan/$serial': typeof AuthenticatedScanSerialRoute
   '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/organizer/events/$id/edit': typeof AuthenticatedOrganizerEventsIdEditRoute
   '/organizer/events/$id/scan': typeof AuthenticatedOrganizerEventsIdScanRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
   '/checkout/$eventId': typeof AuthenticatedCheckoutEventIdRoute
   '/confirmation/$orderId': typeof AuthenticatedConfirmationOrderIdRoute
+  '/scan/$serial': typeof AuthenticatedScanSerialRoute
   '/organizer/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/organizer/events/$id/edit': typeof AuthenticatedOrganizerEventsIdEditRoute
   '/organizer/events/$id/scan': typeof AuthenticatedOrganizerEventsIdScanRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
   '/_authenticated/checkout/$eventId': typeof AuthenticatedCheckoutEventIdRoute
   '/_authenticated/confirmation/$orderId': typeof AuthenticatedConfirmationOrderIdRoute
+  '/_authenticated/scan/$serial': typeof AuthenticatedScanSerialRoute
   '/_authenticated/organizer_/events/new': typeof AuthenticatedOrganizerEventsNewRoute
   '/_authenticated/organizer_/events/$id/edit': typeof AuthenticatedOrganizerEventsIdEditRoute
   '/_authenticated/organizer_/events/$id/scan': typeof AuthenticatedOrganizerEventsIdScanRoute
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/admin/payouts'
     | '/checkout/$eventId'
     | '/confirmation/$orderId'
+    | '/scan/$serial'
     | '/organizer/events/new'
     | '/organizer/events/$id/edit'
     | '/organizer/events/$id/scan'
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/admin/payouts'
     | '/checkout/$eventId'
     | '/confirmation/$orderId'
+    | '/scan/$serial'
     | '/organizer/events/new'
     | '/organizer/events/$id/edit'
     | '/organizer/events/$id/scan'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/payouts'
     | '/_authenticated/checkout/$eventId'
     | '/_authenticated/confirmation/$orderId'
+    | '/_authenticated/scan/$serial'
     | '/_authenticated/organizer_/events/new'
     | '/_authenticated/organizer_/events/$id/edit'
     | '/_authenticated/organizer_/events/$id/scan'
@@ -323,6 +335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConfirmationOrderIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/scan/$serial': {
+      id: '/_authenticated/scan/$serial'
+      path: '/scan/$serial'
+      fullPath: '/scan/$serial'
+      preLoaderRoute: typeof AuthenticatedScanSerialRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/organizer_/events/new': {
       id: '/_authenticated/organizer_/events/new'
       path: '/organizer/events/new'
@@ -366,6 +385,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedOrganizerRoute: typeof AuthenticatedOrganizerRoute
   AuthenticatedCheckoutEventIdRoute: typeof AuthenticatedCheckoutEventIdRoute
   AuthenticatedConfirmationOrderIdRoute: typeof AuthenticatedConfirmationOrderIdRoute
+  AuthenticatedScanSerialRoute: typeof AuthenticatedScanSerialRoute
   AuthenticatedOrganizerEventsNewRoute: typeof AuthenticatedOrganizerEventsNewRoute
   AuthenticatedOrganizerEventsIdEditRoute: typeof AuthenticatedOrganizerEventsIdEditRoute
   AuthenticatedOrganizerEventsIdScanRoute: typeof AuthenticatedOrganizerEventsIdScanRoute
@@ -377,6 +397,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedOrganizerRoute: AuthenticatedOrganizerRoute,
   AuthenticatedCheckoutEventIdRoute: AuthenticatedCheckoutEventIdRoute,
   AuthenticatedConfirmationOrderIdRoute: AuthenticatedConfirmationOrderIdRoute,
+  AuthenticatedScanSerialRoute: AuthenticatedScanSerialRoute,
   AuthenticatedOrganizerEventsNewRoute: AuthenticatedOrganizerEventsNewRoute,
   AuthenticatedOrganizerEventsIdEditRoute:
     AuthenticatedOrganizerEventsIdEditRoute,

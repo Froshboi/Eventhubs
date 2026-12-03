@@ -5,3 +5,6 @@ verify_jwt = false
 [functions.paystack-payment-status]
 enabled = true
 verify_jwt = true
+[functions.resend-unsent-ticket-emails]
+enabled = true
+verify_jwt = true

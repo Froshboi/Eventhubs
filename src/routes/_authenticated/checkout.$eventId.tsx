@@ -117,8 +117,8 @@ function Checkout() {
                 "Payment confirmed. Your ticket is in your email; you can also view it in My Tickets.",
               );
             } else if (status.outcome === "success") {
-              toast.success(
-                "Payment confirmed. Check My Tickets for your ticket.",
+              toast.error(
+                "Payment confirmed, but the ticket email wasn't confirmed. Check My Tickets; contact support if the ticket is missing.",
               );
             } else if (status.outcome === "pending") {
               toast.info(
@@ -154,7 +154,7 @@ function Checkout() {
               toast.info(
                 status.emailSent
                   ? "Paystack confirms payment. Your ticket is in your email and My Tickets."
-                  : "Paystack confirms payment. Your ticket confirmation will follow.",
+                  : "Paystack confirms payment, but the ticket email wasn't confirmed. Check My Tickets.",
               );
             } else if (status.emailSent) {
               toast.info(
@@ -182,8 +182,10 @@ function Checkout() {
               result.reference,
             );
             if (status.outcome === "success") {
-              toast.success(
-                "Paystack confirms payment. Your ticket is in your email and My Tickets.",
+              toast.info(
+                status.emailSent
+                  ? "Paystack confirms payment. Your ticket is in your email and My Tickets."
+                  : "Paystack confirms payment, but the ticket email wasn't confirmed. Check My Tickets.",
               );
             } else if (status.emailSent) {
               toast.info(
