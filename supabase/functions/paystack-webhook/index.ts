@@ -18,7 +18,11 @@ function bytesFromHex(value: string) {
   return Uint8Array.from(value.match(/.{2}/g)!, (byte) => parseInt(byte, 16));
 }
 
-async function hasValidSignature(rawBody: string, signature: string, secret: string) {
+async function hasValidSignature(
+  rawBody: string,
+  signature: string,
+  secret: string,
+) {
   const signatureBytes = bytesFromHex(signature);
   if (!signatureBytes) return false;
 
@@ -66,7 +70,11 @@ Deno.serve(async (request: Request) => {
     }
 
     const event: unknown = JSON.parse(rawBody);
-    if (!isRecord(event) || event.event !== "charge.success" || !isRecord(event.data)) {
+    if (
+      !isRecord(event) ||
+      event.event !== "charge.success" ||
+      !isRecord(event.data)
+    ) {
       return jsonResponse({ received: true });
     }
 
@@ -105,7 +113,9 @@ Deno.serve(async (request: Request) => {
     });
     const { data: order, error: orderError } = await supabase
       .from("orders")
-      .select("id, total_ngn, email, full_name, payment_method, confirmation_email_sent_at")
+      .select(
+        "id, total_ngn, email, full_name, payment_method, confirmation_email_sent_at",
+      )
       .eq("payment_reference", reference)
       .maybeSingle();
 
@@ -117,22 +127,27 @@ Deno.serve(async (request: Request) => {
       throw new Error("Paystack amount does not match the stored order");
     }
 
-    const { error: fulfillError } = await supabase.rpc("fulfill_paystack_order", {
-      p_reference: reference,
-      p_amount_kobo: transaction.amount,
-      p_transaction_id: String(transaction.id),
-    });
+    const { error: fulfillError } = await supabase.rpc(
+      "fulfill_paystack_order",
+      {
+        p_reference: reference,
+        p_amount_kobo: transaction.amount,
+        p_transaction_id: String(transaction.id),
+      },
+    );
     if (fulfillError) throw fulfillError;
 
     const { data: confirmedOrder, error: confirmedOrderError } = await supabase
       .from("orders")
-      .select(`
+      .select(
+        `
         email,
         full_name,
         confirmation_email_sent_at,
         event:events(title),
         tickets(serial, tier:ticket_tiers(name))
-      `)
+      `,
+      )
       .eq("payment_reference", reference)
       .single();
 
@@ -144,7 +159,9 @@ Deno.serve(async (request: Request) => {
     const resendApiKey = Deno.env.get("RESEND_API_KEY");
     const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
     if (!resendApiKey || !fromEmail) {
-      throw new Error("Missing RESEND_API_KEY or RESEND_FROM_EMAIL for ticket confirmation");
+      throw new Error(
+        "Missing RESEND_API_KEY or RESEND_FROM_EMAIL for ticket confirmation",
+      );
     }
 
     const eventValue = confirmedOrder.event;
@@ -156,15 +173,27 @@ Deno.serve(async (request: Request) => {
     const tickets = Array.isArray(confirmedOrder.tickets)
       ? confirmedOrder.tickets
       : [];
-    const ticketLines = tickets
+    const ticketDetails = tickets
       .map((ticket: unknown) => {
-        if (!isRecord(ticket) || typeof ticket.serial !== "string") return "";
+        if (!isRecord(ticket) || typeof ticket.serial !== "string") return null;
         const tier = Array.isArray(ticket.tier) ? ticket.tier[0] : ticket.tier;
-        const tierName = isRecord(tier) && typeof tier.name === "string" ? tier.name : "Ticket";
-        return `<li>${escapeHtml(tierName)}: <strong>${escapeHtml(ticket.serial)}</strong></li>`;
+        const tierName =
+          isRecord(tier) && typeof tier.name === "string"
+            ? tier.name
+            : "Ticket";
+        return {
+          serial: ticket.serial,
+          html: `<li>${escapeHtml(tierName)}: <strong>${escapeHtml(ticket.serial)}</strong></li>`,
+        };
       })
-      .filter(Boolean)
-      .join("");
+      .filter(
+        (ticket): ticket is { serial: string; html: string } => ticket !== null,
+      )
+      .sort((left, right) => left.serial.localeCompare(right.serial));
+
+    if (ticketDetails.length === 0) {
+      throw new Error("Paid Paystack order has no tickets to email");
+    }
 
     const emailResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -176,12 +205,14 @@ Deno.serve(async (request: Request) => {
       body: JSON.stringify({
         from: fromEmail,
         to: [confirmedOrder.email],
-        subject: `Your ticket for ${eventName}`,
-        html: `<p>Hi ${escapeHtml(confirmedOrder.full_name)},</p><p>Your payment is confirmed for <strong>${escapeHtml(eventName)}</strong>.</p><ul>${ticketLines}</ul><p>You can also find your tickets in your EventsHub account.</p>`,
+        subject: `Your ticket for ${eventName.replace(/[\r\n]/g, " ")}`,
+        html: `<p>Hi ${escapeHtml(confirmedOrder.full_name)},</p><p>Your payment is confirmed for <strong>${escapeHtml(eventName)}</strong>. Your ticket${ticketDetails.length === 1 ? " is" : "s are"} included in this email.</p><ul>${ticketDetails.map((ticket) => ticket.html).join("")}</ul><p>View your tickets anytime on EventsHub: <a href="https://eventhubs.name.ng/my-tickets">My Tickets</a>.</p>`,
       }),
     });
     if (!emailResponse.ok) {
-      throw new Error(`Ticket confirmation email failed (${emailResponse.status})`);
+      throw new Error(
+        `Ticket confirmation email failed (${emailResponse.status})`,
+      );
     }
 
     const { error: emailUpdateError } = await supabase

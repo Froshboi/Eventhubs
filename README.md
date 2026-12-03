@@ -98,7 +98,7 @@ https://your-project-ref.supabase.co/functions/v1/paystack-webhook
 ```
 
 Test with Paystack test keys and verify that a successful test payment creates one paid order, one set of tickets, and one confirmation email before switching to live keys.
-The checkout sends a payment-status request when the buyer closes or encounters an error in the Paystack window. The status function verifies the reference with Paystack and emails only terminal `failed` or `abandoned` results; pending transactions are not reported as failures. If the browser closes before it can send this request, no cancellation email can be guaranteed.
+The checkout sends a payment-status request after a successful payment as well as when the buyer closes or encounters an error in the Paystack window. The status function verifies the reference with Paystack, fulfills a verified successful payment if needed, and emails the ticket with a link to My Tickets. Resend uses the same idempotency key for webhook and checkout delivery. Terminal `failed` or `abandoned` results receive a separate status email; pending transactions are not reported as failures. If the browser closes before it can send a status request, successful ticket delivery still depends on the Paystack webhook being configured and reachable.
 
 ## Event lifecycle
 

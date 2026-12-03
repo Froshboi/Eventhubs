@@ -92,23 +92,49 @@ function Checkout() {
 
       new window.PaystackPop().resumeTransaction(result.accessCode, {
         onSuccess: async (transaction) => {
+          const reference = transaction?.reference ?? result.reference;
+          let paymentConfirmed = false;
+
           try {
             const verification = await verify({
               data: {
                 orderId: result.orderId,
-                reference: transaction?.reference ?? result.reference,
+                reference,
               },
             });
-            toast.success(
-              verification.paid
-                ? "Payment confirmed"
-                : "Payment is processing. Your tickets will appear after confirmation.",
-            );
+            paymentConfirmed = verification.paid;
           } catch (error) {
+            console.error(
+              "Could not verify Paystack payment in the app",
+              error,
+            );
+          }
+
+          try {
+            const status = await notifyPaymentStatus(result.orderId, reference);
+            if (status.outcome === "success" && status.emailSent) {
+              toast.success(
+                "Payment confirmed. Your ticket is in your email; you can also view it in My Tickets.",
+              );
+            } else if (status.outcome === "success") {
+              toast.success(
+                "Payment confirmed. Check My Tickets for your ticket.",
+              );
+            } else if (status.outcome === "pending") {
+              toast.info(
+                "Paystack is still processing your payment. Your ticket will be emailed after confirmation.",
+              );
+            } else {
+              toast.error(
+                "Paystack did not confirm this payment. No ticket was issued.",
+              );
+            }
+          } catch (error) {
+            console.error("Could not send successful ticket email", error);
             toast.error(
-              error instanceof Error
-                ? `Payment verification is still pending: ${error.message}`
-                : "Payment verification is still pending. Your ticket will appear after confirmation.",
+              paymentConfirmed
+                ? "Payment confirmed, but we couldn't send the ticket email. You can still view your ticket in My Tickets."
+                : "We couldn't confirm ticket delivery yet. Check My Tickets before trying payment again.",
             );
           }
 
@@ -124,13 +150,15 @@ function Checkout() {
               result.orderId,
               result.reference,
             );
-            if (status.emailSent) {
+            if (status.outcome === "success") {
+              toast.info(
+                status.emailSent
+                  ? "Paystack confirms payment. Your ticket is in your email and My Tickets."
+                  : "Paystack confirms payment. Your ticket confirmation will follow.",
+              );
+            } else if (status.emailSent) {
               toast.info(
                 "Paystack confirmed the payment was not completed. We emailed you the details.",
-              );
-            } else if (status.outcome === "success") {
-              toast.info(
-                "Paystack confirms payment. Your ticket confirmation will follow.",
               );
             } else if (status.outcome === "pending") {
               toast.info(
@@ -148,23 +176,28 @@ function Checkout() {
         },
         onError: async (error) => {
           setLoading(false);
-          toast.error(
-            error instanceof Error && error.message
-              ? `Paystack payment failed: ${error.message}`
-              : "Paystack payment could not be completed. You can try again.",
-          );
           try {
             const status = await notifyPaymentStatus(
               result.orderId,
               result.reference,
             );
-            if (status.emailSent) {
+            if (status.outcome === "success") {
+              toast.success(
+                "Paystack confirms payment. Your ticket is in your email and My Tickets.",
+              );
+            } else if (status.emailSent) {
               toast.info(
                 "We emailed you the confirmed payment failure details.",
               );
             } else if (status.outcome === "pending") {
               toast.info(
                 "Paystack is still processing this payment. No failure email was sent; if you were charged, don't retry yet.",
+              );
+            } else {
+              toast.error(
+                error instanceof Error && error.message
+                  ? `Paystack payment failed: ${error.message}`
+                  : "Paystack payment could not be completed. You can try again.",
               );
             }
           } catch (notificationError) {
