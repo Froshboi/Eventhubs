@@ -80,7 +80,7 @@ The Paystack secret key must stay server-side; do not prefix it with `VITE_`. In
 Set `PAYSTACK_SECRET_KEY` in Vercel for server-side transaction initialization and verification, and also set it as a Supabase Edge Function secret for webhook verification. Set the email values only as Supabase Edge Function secrets:
 
 - `PAYSTACK_SECRET_KEY` — use a test key while validating, then a live key for production.
-- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — used to email buyers their confirmed ticket details, organizers new sale and buyer details, and buyers verified failed/abandoned payment notices.
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — used to email buyers their confirmed ticket details and full ticket images with QR codes, organizers new sale and buyer details, and buyers verified failed/abandoned payment notices.
 
 Deploy the database migrations and both Edge Functions:
 
@@ -99,7 +99,7 @@ https://your-project-ref.supabase.co/functions/v1/paystack-webhook
 ```
 
 Test with Paystack test keys and verify that a successful test payment creates one paid order, one set of tickets, and one confirmation email before switching to live keys.
-The checkout sends a payment-status request after a successful payment as well as when the buyer closes or encounters an error in the Paystack window. The status function verifies the reference with Paystack, fulfills a verified successful payment if needed, and emails the ticket with a link to My Tickets. It also emails the event organizer's contact address with the buyer's name, email, phone, ticket type, and ticket serial. Resend idempotency keys and order markers prevent duplicate notifications across the webhook and checkout paths. Terminal `failed` or `abandoned` results receive a separate status email; pending transactions are not reported as failures. If the browser closes before it can send a status request, successful ticket delivery still depends on the Paystack webhook being configured and reachable.
+The checkout sends a payment-status request after a successful payment as well as when the buyer closes or encounters an error in the Paystack window. The status function verifies the reference with Paystack, fulfills a verified successful payment if needed, and emails each ticket as a full SVG image attachment containing its QR code, buyer, ticket type, event, date, and venue, along with a link to My Tickets. It also emails the event organizer's contact address with the buyer's name, email, phone, ticket type, and ticket serial, with the ticket images attached. Resend idempotency keys and order markers prevent duplicate notifications across the webhook and checkout paths. Terminal `failed` or `abandoned` results receive a separate status email; pending transactions are not reported as failures. If the browser closes before it can send a status request, successful ticket delivery still depends on the Paystack webhook being configured and reachable.
 
 Ticket QR codes contain only the unique ticket serial. Scanning the code while signed in as the event organizer opens that event's check-in page; after check-in, it displays the buyer name, ticket type, and ticket ID. Admins can use **Resend unsent ticket emails** on the Admin Organizers page to send confirmation emails for paid orders with issued tickets that are not marked as emailed.
 
