@@ -1,9 +1,16 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Share2, Check } from "lucide-react";
+import { Share2, Check, Expand } from "lucide-react";
 import { getEventBySlug } from "@/lib/events.functions";
 import { fmtDateTime, ngn } from "@/lib/format";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 const qo = (slug: string) =>
   queryOptions({
@@ -89,14 +96,14 @@ function ShareButton({
     <div className="relative">
       <button
         onClick={handleClick}
-        className="btn-ghost-eh !py-2 !px-3 text-xs flex items-center gap-1.5"
+        className="btn-amber !bg-amber/80 !py-2 !px-3 text-xs flex items-center gap-1.5"
       >
         <Share2 size={14} />
         <span>Share</span>
       </button>
 
       {open && (
-        <div className="absolute top-full mt-2 left-0 z-20 card-eh p-2 flex flex-col gap-1 min-w-[180px]">
+        <div className="absolute top-full mt-2 right-0 z-20 card-eh p-2 flex flex-col gap-1 min-w-[180px]">
           <a
             href={whatsappHref}
             target="_blank"
@@ -169,12 +176,38 @@ function EventDetail() {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-ink from-[5%] to-transparent to-[60%]" />
         <div className="absolute top-5 left-[5vw] right-[5vw] z-10 flex justify-between items-center">
-          <Link to="/" className="btn-ghost-eh">← Back</Link>
+          <Link to="/" className="btn-amber !bg-amber/80">← Back</Link>
           <ShareButton title={event.title} url={shareUrl} />
         </div>
+        {event.cover_url && (
+          <Dialog>
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                className="btn-amber !bg-amber/80 absolute right-[5vw] bottom-5 z-20 flex items-center gap-2 shadow-lg"
+              >
+                <Expand size={16} />
+                View full flyer
+              </button>
+            </DialogTrigger>
+            <DialogContent className="w-fit max-w-[96vw] max-h-[96vh] overflow-auto border-0 bg-black p-2 text-white sm:rounded-xl [&>button]:text-white">
+              <DialogTitle className="sr-only">
+                Event flyer: {event.title}
+              </DialogTitle>
+              <DialogDescription className="sr-only">
+                Full-size event flyer for {event.title}.
+              </DialogDescription>
+              <img
+                src={event.cover_url}
+                alt={`Full-size flyer for ${event.title}`}
+                className="max-h-[90vh] max-w-[92vw] object-contain"
+              />
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
-      <div className="grid gap-10 px-[5vw] pb-16 -mt-16 relative md:grid-cols-[1.5fr_1fr] grid-cols-1">
+      <div className="grid gap-10 px-[5vw] pb-16 -mt-4 relative md:grid-cols-[1.5fr_1fr] grid-cols-1">
         <div>
           <h1 className="text-[clamp(1.8rem,4vw,3rem)] mb-2">{event.title}</h1>
           <div className="flex gap-2.5 flex-wrap mb-4">

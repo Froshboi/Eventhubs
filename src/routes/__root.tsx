@@ -165,7 +165,7 @@ function RootShell({
   return (
     <html lang="en">
       <head>
-        <script src="https://korablobstorage.blob.core.windows.net/modal-bucket/korapay-collections.min.js"></script>
+        <script src="https://js.paystack.co/v2/inline.js"></script>
 
         <HeadContent />
       </head>

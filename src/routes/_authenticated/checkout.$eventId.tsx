@@ -6,11 +6,15 @@ import {
 } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { getEventForCheckout } from "@/lib/events.functions";
-import { createOrder, pollOrderStatus } from "@/lib/orders.functions";
+import {
+  initializePaystackOrder,
+  verifyPaystackPayment,
+} from "@/lib/orders.functions";
 import { ngn } from "@/lib/format";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const searchSchema = z.object({
@@ -33,111 +37,149 @@ function Checkout() {
   const { items } = useSearch({ from: "/_authenticated/checkout/$eventId" });
   const { data } = useSuspenseQuery(qo(eventId));
   const navigate = useNavigate();
-  const create = useServerFn(createOrder);
-  const poll = useServerFn(pollOrderStatus);
-
-  const parsedItems: { tierId: string; quantity: number }[] = (items || "")
-    .split(",")
-    .filter((s) => s.length > 0)
-    .map((s) => {
-      const [tierId, q] = s.split(":");
-      return { tierId, quantity: Number(q) || 1 };
-    });
-
+  const create = useServerFn(initializePaystackOrder);
+  const verify = useServerFn(verifyPaystackPayment);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [method, setMethod] = useState<"card" | "transfer" | "usdt" | "btc">("card");
   const [loading, setLoading] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (pollRef.current) {
-        clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-    };
-  }, []);
+  const parsedItems = (items || "")
+    .split(",")
+    .filter((item) => item.length > 0)
+    .map((item) => {
+      const [tierId, quantity] = item.split(":");
+      return { tierId, quantity: Number(quantity) || 1 };
+    });
 
-  const total = parsedItems.reduce((s, it) => {
-    const t = data.tiers.find((x) => x.id === it.tierId);
-    return s + (t ? t.price_ngn * it.quantity : 0);
+  const total = parsedItems.reduce((sum, item) => {
+    const tier = data.tiers.find((candidate) => candidate.id === item.tierId);
+    return sum + (tier ? tier.price_ngn * item.quantity : 0);
   }, 0);
 
-  async function pay(e: React.FormEvent) {
-    e.preventDefault();
+  async function notifyPaymentStatus(orderId: string, reference: string) {
+    const { data: result, error } = await supabase.functions.invoke<{
+      outcome: "success" | "pending" | "failed" | "abandoned";
+      emailSent: boolean;
+    }>("paystack-payment-status", {
+      body: { orderId, reference },
+    });
+    if (error) throw error;
+    if (!result) throw new Error("No payment status response received");
+    return result;
+  }
+
+  async function pay(event: React.FormEvent) {
+    event.preventDefault();
     setLoading(true);
 
     try {
-      const res = await create({
+      const result = await create({
         data: {
           eventId,
           fullName,
           email,
           phone,
-          paymentMethod: method,
           items: parsedItems,
         },
       });
 
-      if (!window.Korapay) {
-        throw new Error("Korapay not loaded");
+      if (!window.PaystackPop) {
+        throw new Error(
+          "Paystack checkout could not be loaded. Please try again.",
+        );
       }
 
-      window.Korapay.initialize({
-        key: import.meta.env.VITE_KORAPAY_PUBLIC_KEY,
-        reference: res.reference,
-        amount: res.amount,
-        currency: "NGN",
-        customer: {
-          name: res.fullName,
-          email: res.email,
-        },
-        notification_url: import.meta.env.VITE_KORA_WEBHOOK,
-        onSuccess: function () {
-          toast.success("Payment received. Confirming your tickets...");
-          setConfirming(true);
+      new window.PaystackPop().resumeTransaction(result.accessCode, {
+        onSuccess: async (transaction) => {
+          try {
+            const verification = await verify({
+              data: {
+                orderId: result.orderId,
+                reference: transaction?.reference ?? result.reference,
+              },
+            });
+            toast.success(
+              verification.paid
+                ? "Payment confirmed"
+                : "Payment is processing. Your tickets will appear after confirmation.",
+            );
+          } catch (error) {
+            toast.error(
+              error instanceof Error
+                ? `Payment verification is still pending: ${error.message}`
+                : "Payment verification is still pending. Your ticket will appear after confirmation.",
+            );
+          }
 
-          pollRef.current = setInterval(async () => {
-            try {
-              const order = await poll({ data: { orderId: res.orderId } });
-              if (order.payment_status === "paid") {
-                if (pollRef.current) {
-                  clearInterval(pollRef.current);
-                  pollRef.current = null;
-                }
-                setConfirming(false);
-                setLoading(false);
-                toast.success("Payment confirmed!");
-                navigate({
-                  to: "/confirmation/$orderId",
-                  params: { orderId: res.orderId },
-                });
-              }
-            } catch (err) {
-              console.error("Poll error:", err);
-            }
-          }, 2000);
-
-          // Timeout after 3 minutes
-          setTimeout(() => {
-            if (pollRef.current) {
-              clearInterval(pollRef.current);
-              pollRef.current = null;
-            }
-            setConfirming(false);
-            setLoading(false);
-            toast.error("Payment confirmation timed out. Please check My Tickets.");
-          }, 180000);
+          navigate({
+            to: "/confirmation/$orderId",
+            params: { orderId: result.orderId },
+          });
         },
-        onClose: function () {
+        onCancel: async () => {
           setLoading(false);
+          try {
+            const status = await notifyPaymentStatus(
+              result.orderId,
+              result.reference,
+            );
+            if (status.emailSent) {
+              toast.info(
+                "Paystack confirmed the payment was not completed. We emailed you the details.",
+              );
+            } else if (status.outcome === "success") {
+              toast.info(
+                "Paystack confirms payment. Your ticket confirmation will follow.",
+              );
+            } else if (status.outcome === "pending") {
+              toast.info(
+                "Paystack is still processing this payment. No failure email was sent; if you were charged, don't retry yet.",
+              );
+            } else {
+              toast.info("Payment window closed. You can try checkout again.");
+            }
+          } catch (error) {
+            console.error("Could not verify cancelled Paystack payment", error);
+            toast.error(
+              "Payment window closed, but we couldn't verify its status. If you were charged, please check your email before retrying.",
+            );
+          }
+        },
+        onError: async (error) => {
+          setLoading(false);
+          toast.error(
+            error instanceof Error && error.message
+              ? `Paystack payment failed: ${error.message}`
+              : "Paystack payment could not be completed. You can try again.",
+          );
+          try {
+            const status = await notifyPaymentStatus(
+              result.orderId,
+              result.reference,
+            );
+            if (status.emailSent) {
+              toast.info(
+                "We emailed you the confirmed payment failure details.",
+              );
+            } else if (status.outcome === "pending") {
+              toast.info(
+                "Paystack is still processing this payment. No failure email was sent; if you were charged, don't retry yet.",
+              );
+            }
+          } catch (notificationError) {
+            console.error(
+              "Could not verify failed Paystack payment",
+              notificationError,
+            );
+            toast.error(
+              "We couldn't verify the payment outcome or send a status email. Please check your payment and email before retrying.",
+            );
+          }
         },
       });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Payment failed");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Payment failed");
       setLoading(false);
     }
   }
@@ -171,15 +213,22 @@ function Checkout() {
 
       <div className="card-eh p-5 mb-6">
         <div className="text-muted-eh text-xs mb-2">{data.event.title}</div>
-        {parsedItems.map((it) => {
-          const t = data.tiers.find((x) => x.id === it.tierId);
-          if (!t) return null;
+        {parsedItems.map((item) => {
+          const tier = data.tiers.find(
+            (candidate) => candidate.id === item.tierId,
+          );
+          if (!tier) return null;
           return (
-            <div key={it.tierId} className="flex justify-between py-1 text-sm">
+            <div
+              key={item.tierId}
+              className="flex justify-between py-1 text-sm"
+            >
               <span>
-                {t.name} × {it.quantity}
+                {tier.name} × {item.quantity}
               </span>
-              <span className="mono">{ngn(t.price_ngn * it.quantity)}</span>
+              <span className="mono">
+                {ngn(tier.price_ngn * item.quantity)}
+              </span>
             </div>
           );
         })}
@@ -189,44 +238,36 @@ function Checkout() {
         </div>
       </div>
 
-      {confirming ? (
-        <div className="card-eh p-8 text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-amber mx-auto mb-4"></div>
-          <p className="text-muted-eh">Confirming your payment and generating tickets...</p>
-          <p className="text-xs text-muted-eh mt-2">This usually takes a few seconds</p>
-        </div>
-      ) : (
-        <form onSubmit={pay} className="space-y-4">
-          <input
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            placeholder="Full Name"
-            required
-            className="eh-input"
-          />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email"
-            required
-            className="eh-input"
-          />
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Phone"
-            required
-            className="eh-input"
-          />
-          <button
-            disabled={loading}
-            className="btn-amber w-full justify-center py-4"
-          >
-            {loading ? "Opening payment..." : `Pay ${ngn(total)}`}
-          </button>
-        </form>
-      )}
+      <form onSubmit={pay} className="space-y-4">
+        <input
+          value={fullName}
+          onChange={(event) => setFullName(event.target.value)}
+          placeholder="Full Name"
+          required
+          className="eh-input"
+        />
+        <input
+          type="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          placeholder="Email"
+          required
+          className="eh-input"
+        />
+        <input
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          placeholder="Phone"
+          required
+          className="eh-input"
+        />
+        <button
+          disabled={loading}
+          className="btn-amber w-full justify-center py-4"
+        >
+          {loading ? "Opening Paystack..." : `Pay with Paystack ${ngn(total)}`}
+        </button>
+      </form>
     </div>
   );
 }

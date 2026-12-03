@@ -13,7 +13,7 @@ function serverPublic() {
 }
 
 export const listPublishedEvents = createServerFn({ method: "GET" })
-  .inputValidator((d: { category?: string } | undefined) =>
+  .validator((d: { category?: string } | undefined) =>
     z.object({
       category: z.string().optional(),
     }).parse(d ?? {}),
@@ -89,7 +89,7 @@ export const listPublishedEvents = createServerFn({ method: "GET" })
     });
   });
 export const getEventBySlug = createServerFn({ method: "GET" })
-  .inputValidator((d: { slug: string }) => z.object({ slug: z.string() }).parse(d))
+  .validator((d: { slug: string }) => z.object({ slug: z.string() }).parse(d))
   .handler(async ({ data }) => {
     const sb = serverPublic();
     const { data: event, error } = await sb
@@ -111,7 +111,7 @@ export const getEventBySlug = createServerFn({ method: "GET" })
 // Authenticated: get an event (any status) that this user is buying from — needs published check
 export const getEventForCheckout = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { eventId: string }) => z.object({ eventId: z.string().uuid() }).parse(d))
+  .validator((d: { eventId: string }) => z.object({ eventId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: event, error } = await context.supabase
       .from("events")

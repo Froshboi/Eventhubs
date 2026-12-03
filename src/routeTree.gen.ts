@@ -9,31 +9,30 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as EventsSlugRouteImport } from './routes/events.$slug'
-import { Route as AuthenticatedOrganizerRouteImport } from './routes/_authenticated/organizer'
-import { Route as AuthenticatedMyTicketsRouteImport } from './routes/_authenticated/my-tickets'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
-import { Route as AuthenticatedConfirmationOrderIdRouteImport } from './routes/_authenticated/confirmation.$orderId'
-import { Route as AuthenticatedCheckoutEventIdRouteImport } from './routes/_authenticated/checkout.$eventId'
-import { Route as AuthenticatedAdminPayoutsRouteImport } from './routes/_authenticated/admin.payouts'
+import { Route as AuthenticatedMyTicketsRouteImport } from './routes/_authenticated/my-tickets'
+import { Route as AuthenticatedOrganizerRouteImport } from './routes/_authenticated/organizer'
+import { Route as EventsSlugRouteImport } from './routes/events.$slug'
 import { Route as AuthenticatedAdminOrganizerIdRouteImport } from './routes/_authenticated/admin.$organizerId'
+import { Route as AuthenticatedAdminPayoutsRouteImport } from './routes/_authenticated/admin.payouts'
+import { Route as AuthenticatedCheckoutEventIdRouteImport } from './routes/_authenticated/checkout.$eventId'
+import { Route as AuthenticatedConfirmationOrderIdRouteImport } from './routes/_authenticated/confirmation.$orderId'
 import { Route as AuthenticatedOrganizerEventsNewRouteImport } from './routes/_authenticated/organizer_.events.new'
-import { Route as AuthenticatedOrganizerEventsIdScanRouteImport } from './routes/_authenticated/organizer_.events.$id.scan'
 import { Route as AuthenticatedOrganizerEventsIdEditRouteImport } from './routes/_authenticated/organizer_.events.$id.edit'
+import { Route as AuthenticatedOrganizerEventsIdScanRouteImport } from './routes/_authenticated/organizer_.events.$id.scan'
 
-const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
-  id: '/sitemap.xml',
-  path: '/sitemap.xml',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -41,23 +40,19 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EventsSlugRoute = EventsSlugRouteImport.update({
-  id: '/events/$slug',
-  path: '/events/$slug',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedOrganizerRoute = AuthenticatedOrganizerRouteImport.update({
-  id: '/organizer',
-  path: '/organizer',
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedMyTicketsRoute = AuthenticatedMyTicketsRouteImport.update({
@@ -65,22 +60,21 @@ const AuthenticatedMyTicketsRoute = AuthenticatedMyTicketsRouteImport.update({
   path: '/my-tickets',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
+const AuthenticatedOrganizerRoute = AuthenticatedOrganizerRouteImport.update({
+  id: '/organizer',
+  path: '/organizer',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedConfirmationOrderIdRoute =
-  AuthenticatedConfirmationOrderIdRouteImport.update({
-    id: '/confirmation/$orderId',
-    path: '/confirmation/$orderId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCheckoutEventIdRoute =
-  AuthenticatedCheckoutEventIdRouteImport.update({
-    id: '/checkout/$eventId',
-    path: '/checkout/$eventId',
-    getParentRoute: () => AuthenticatedRouteRoute,
+const EventsSlugRoute = EventsSlugRouteImport.update({
+  id: '/events/$slug',
+  path: '/events/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAdminOrganizerIdRoute =
+  AuthenticatedAdminOrganizerIdRouteImport.update({
+    id: '/$organizerId',
+    path: '/$organizerId',
+    getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedAdminPayoutsRoute =
   AuthenticatedAdminPayoutsRouteImport.update({
@@ -88,11 +82,17 @@ const AuthenticatedAdminPayoutsRoute =
     path: '/payouts',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
-const AuthenticatedAdminOrganizerIdRoute =
-  AuthenticatedAdminOrganizerIdRouteImport.update({
-    id: '/$organizerId',
-    path: '/$organizerId',
-    getParentRoute: () => AuthenticatedAdminRoute,
+const AuthenticatedCheckoutEventIdRoute =
+  AuthenticatedCheckoutEventIdRouteImport.update({
+    id: '/checkout/$eventId',
+    path: '/checkout/$eventId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedConfirmationOrderIdRoute =
+  AuthenticatedConfirmationOrderIdRouteImport.update({
+    id: '/confirmation/$orderId',
+    path: '/confirmation/$orderId',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedOrganizerEventsNewRoute =
   AuthenticatedOrganizerEventsNewRouteImport.update({
@@ -100,16 +100,16 @@ const AuthenticatedOrganizerEventsNewRoute =
     path: '/organizer/events/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedOrganizerEventsIdScanRoute =
-  AuthenticatedOrganizerEventsIdScanRouteImport.update({
-    id: '/organizer_/events/$id/scan',
-    path: '/organizer/events/$id/scan',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedOrganizerEventsIdEditRoute =
   AuthenticatedOrganizerEventsIdEditRouteImport.update({
     id: '/organizer_/events/$id/edit',
     path: '/organizer/events/$id/edit',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedOrganizerEventsIdScanRoute =
+  AuthenticatedOrganizerEventsIdScanRouteImport.update({
+    id: '/organizer_/events/$id/scan',
+    path: '/organizer/events/$id/scan',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
@@ -232,25 +232,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/sitemap.xml': {
-      id: '/sitemap.xml'
-      path: '/sitemap.xml'
-      fullPath: '/sitemap.xml'
-      preLoaderRoute: typeof SitemapDotxmlRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -260,25 +246,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/events/$slug': {
-      id: '/events/$slug'
-      path: '/events/$slug'
-      fullPath: '/events/$slug'
-      preLoaderRoute: typeof EventsSlugRouteImport
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/organizer': {
-      id: '/_authenticated/organizer'
-      path: '/organizer'
-      fullPath: '/organizer'
-      preLoaderRoute: typeof AuthenticatedOrganizerRouteImport
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/my-tickets': {
@@ -288,11 +281,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMyTicketsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
+    '/_authenticated/organizer': {
+      id: '/_authenticated/organizer'
+      path: '/organizer'
+      fullPath: '/organizer'
+      preLoaderRoute: typeof AuthenticatedOrganizerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/events/$slug': {
+      id: '/events/$slug'
+      path: '/events/$slug'
+      fullPath: '/events/$slug'
+      preLoaderRoute: typeof EventsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/admin/$organizerId': {
+      id: '/_authenticated/admin/$organizerId'
+      path: '/$organizerId'
+      fullPath: '/admin/$organizerId'
+      preLoaderRoute: typeof AuthenticatedAdminOrganizerIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/payouts': {
+      id: '/_authenticated/admin/payouts'
+      path: '/payouts'
+      fullPath: '/admin/payouts'
+      preLoaderRoute: typeof AuthenticatedAdminPayoutsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/checkout/$eventId': {
+      id: '/_authenticated/checkout/$eventId'
+      path: '/checkout/$eventId'
+      fullPath: '/checkout/$eventId'
+      preLoaderRoute: typeof AuthenticatedCheckoutEventIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/confirmation/$orderId': {
@@ -302,27 +323,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedConfirmationOrderIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/checkout/$eventId': {
-      id: '/_authenticated/checkout/$eventId'
-      path: '/checkout/$eventId'
-      fullPath: '/checkout/$eventId'
-      preLoaderRoute: typeof AuthenticatedCheckoutEventIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/admin/payouts': {
-      id: '/_authenticated/admin/payouts'
-      path: '/payouts'
-      fullPath: '/admin/payouts'
-      preLoaderRoute: typeof AuthenticatedAdminPayoutsRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
-    '/_authenticated/admin/$organizerId': {
-      id: '/_authenticated/admin/$organizerId'
-      path: '/$organizerId'
-      fullPath: '/admin/$organizerId'
-      preLoaderRoute: typeof AuthenticatedAdminOrganizerIdRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
-    }
     '/_authenticated/organizer_/events/new': {
       id: '/_authenticated/organizer_/events/new'
       path: '/organizer/events/new'
@@ -330,18 +330,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrganizerEventsNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/organizer_/events/$id/scan': {
-      id: '/_authenticated/organizer_/events/$id/scan'
-      path: '/organizer/events/$id/scan'
-      fullPath: '/organizer/events/$id/scan'
-      preLoaderRoute: typeof AuthenticatedOrganizerEventsIdScanRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/organizer_/events/$id/edit': {
       id: '/_authenticated/organizer_/events/$id/edit'
       path: '/organizer/events/$id/edit'
       fullPath: '/organizer/events/$id/edit'
       preLoaderRoute: typeof AuthenticatedOrganizerEventsIdEditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/organizer_/events/$id/scan': {
+      id: '/_authenticated/organizer_/events/$id/scan'
+      path: '/organizer/events/$id/scan'
+      fullPath: '/organizer/events/$id/scan'
+      preLoaderRoute: typeof AuthenticatedOrganizerEventsIdScanRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }

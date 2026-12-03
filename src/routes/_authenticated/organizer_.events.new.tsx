@@ -95,7 +95,7 @@ function NewEvent() {
             <option value="private">Private</option>
           </select>
         </Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Venue"><input required className="eh-input" value={f.venue} onChange={(e) => setF({ ...f, venue: e.target.value })} /></Field>
           <Field label="City"><input required className="eh-input" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
         </div>

@@ -19,6 +19,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxx
 SUPABASE_SERVICE_ROLE_KEY=sb_secret_xxx
+PAYSTACK_SECRET_KEY=sk_test_xxx
 ```
 
 4. Apply Supabase migrations from `supabase/migrations`.
@@ -70,6 +71,39 @@ vercel
 vercel --prod
 ```
 
+## Paystack Ticket Payments
+
+Checkout initializes each payment on the server with the Paystack secret key, then opens Paystack InlineJS using the returned access code. Orders and line items are stored as pending before checkout. Tickets are issued only after the server verifies the transaction amount, currency, reference, and status. A signed `charge.success` webhook repeats verification and safely handles duplicate deliveries.
+
+The Paystack secret key must stay server-side; do not prefix it with `VITE_`. InlineJS resumes the server-created access code, so a public key is not needed in the browser for this flow.
+
+Set `PAYSTACK_SECRET_KEY` in Vercel for server-side transaction initialization and verification, and also set it as a Supabase Edge Function secret for webhook verification. Set the email values only as Supabase Edge Function secrets:
+
+- `PAYSTACK_SECRET_KEY` — use a test key while validating, then a live key for production.
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` — used to email confirmed ticket serials and verified failed/abandoned payment notices.
+
+Deploy the database migrations and both Edge Functions:
+
+```bash
+npx supabase db push --remote
+npx supabase secrets set PAYSTACK_SECRET_KEY=sk_test_xxx RESEND_API_KEY=re_xxx RESEND_FROM_EMAIL="EventsHub <tickets@your-verified-domain.com>"
+npx supabase functions deploy paystack-webhook
+npx supabase functions deploy paystack-payment-status
+```
+
+In the Paystack dashboard, configure the webhook URL as:
+
+```text
+https://your-project-ref.supabase.co/functions/v1/paystack-webhook
+```
+
+Test with Paystack test keys and verify that a successful test payment creates one paid order, one set of tickets, and one confirmation email before switching to live keys.
+The checkout sends a payment-status request when the buyer closes or encounters an error in the Paystack window. The status function verifies the reference with Paystack and emails only terminal `failed` or `abandoned` results; pending transactions are not reported as failures. If the browser closes before it can send this request, no cancellation email can be guaranteed.
+
+## Event lifecycle
+
+Organizers can delete events that have no order, ticket, or refund history. A delete request for an event with history keeps it as a draft instead, preserving attendee and payment records. A scheduled database job runs daily at 01:15 Nigeria time and moves past published or ended events to draft, using `ends_at` when available and otherwise the event start date. Events whose end date has passed cannot be published again.
+
 ## Merchant Payouts
 
 Organizers now have a payout profile in the dashboard. Before publishing an event, they must add:
@@ -81,16 +115,11 @@ Organizers now have a payout profile in the dashboard. Before publishing an even
 - 10 digit Nigerian account number
 - Paystack transfer recipient code, Flutterwave beneficiary reference, or manual settlement mode
 
-Recommended live money flow:
+Buyer checkout is collected by Paystack. Organizer payout settings remain separate and describe where the organizer receives settlement:
 
-1. Buyer pays through Paystack or Flutterwave checkout.
-2. Payment webhook verifies the transaction server-side.
-3. The order changes from pending to paid.
-4. Tickets are generated only after webhook confirmation.
-5. Platform fee is deducted.
-6. Organizer payout is sent through provider transfers or settled manually.
-
-Do not use the current test checkout for live money. It issues tickets immediately so the buying flow can be tested before payment webhooks are connected.
+- Paystack transfers
+- Flutterwave transfers
+- Manual bank settlement
 
 ## Profit Model
 

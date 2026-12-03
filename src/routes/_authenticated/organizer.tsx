@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   BarChart, Bar, PieChart, Pie, Cell, ResponsiveContainer, XAxis, YAxis, Tooltip,
 } from "recharts";
+import { Trash2 } from "lucide-react";
 import {
   getOrganizerPayoutProfile,
   myOrganizerEvents,
@@ -12,6 +13,7 @@ import {
   upsertOrganizerPayoutProfile,
   getOrganizerBalance,
   requestPayout,
+  deleteOrganizerEvent,
 } from "@/lib/organizer.functions";
 import { ngn, fmtDate } from "@/lib/format";
 import { toast } from "sonner";
@@ -45,6 +47,31 @@ function OrganizerDashboard() {
   const { data: stats } = useSuspenseQuery(statQO);
   const { data: payout } = useSuspenseQuery(payoutQO);
   const { data: balance } = useSuspenseQuery(balanceQO);
+  const queryClient = useQueryClient();
+  const removeEvent = useServerFn(deleteOrganizerEvent);
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
+
+  async function handleDeleteEvent(id: string, title: string) {
+    if (!window.confirm(`Delete "${title}"? Events with ticket or order history will be kept as drafts.`)) {
+      return;
+    }
+
+    setDeletingEventId(id);
+    try {
+      const result = await removeEvent({ data: { id } });
+      if (result.deleted) {
+        toast.success("Event deleted");
+      } else {
+        toast.info("This event has ticket or order history, so it was kept as a draft.");
+      }
+      await queryClient.invalidateQueries({ queryKey: ["org-events"] });
+      await queryClient.invalidateQueries({ queryKey: ["org-stats"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete event");
+    } finally {
+      setDeletingEventId(null);
+    }
+  }
 
   return (
     <div className="px-[5vw] py-8 max-w-7xl mx-auto">
@@ -104,43 +131,57 @@ function OrganizerDashboard() {
         {events.length === 0 ? (
           <p className="text-muted-eh text-sm">You haven't listed an event yet.</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-muted-eh text-[0.78rem] uppercase tracking-wider">
-                <th className="text-left py-2">Event</th>
-                <th className="text-left py-2">Date</th>
-                <th className="text-left py-2">Sold</th>
-                <th className="text-left py-2">Status</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((e) => {
-                const tiers = (e.ticket_tiers ?? []) as Array<{ quantity_sold: number; quantity_total: number }>;
-                const sold = tiers.reduce((s, t) => s + t.quantity_sold, 0);
-                const cap = tiers.reduce((s, t) => s + t.quantity_total, 0);
-                return (
-                  <tr key={e.id} className="border-t border-line">
-                    <td className="py-3">{e.title}</td>
-                    <td>{fmtDate(e.starts_at)}</td>
-                    <td>{sold}/{cap || "—"}</td>
-                    <td>
-                      <span className={
-                        "px-2.5 py-0.5 rounded-full text-[0.72rem] " +
-                        (e.status === "published" ? "bg-green/15 text-green" : "bg-muted-eh/15 text-muted-eh")
-                      }>
-                        {e.status}
-                      </span>
-                    </td>
-                    <td className="text-right flex gap-2 justify-end py-3">
-                      <Link to="/organizer/events/$id/edit" params={{ id: e.id }} className="text-amber hover:underline text-xs">Edit</Link>
-                      <Link to="/organizer/events/$id/scan" params={{ id: e.id }} className="text-amber hover:underline text-xs">Scan</Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="text-muted-eh text-[0.78rem] uppercase tracking-wider">
+                  <th className="text-left py-2">Event</th>
+                  <th className="text-left py-2">Date</th>
+                  <th className="text-left py-2">Sold</th>
+                  <th className="text-left py-2">Status</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {events.map((e) => {
+                  const tiers = (e.ticket_tiers ?? []) as Array<{ quantity_sold: number; quantity_total: number }>;
+                  const sold = tiers.reduce((s, t) => s + t.quantity_sold, 0);
+                  const cap = tiers.reduce((s, t) => s + t.quantity_total, 0);
+                  return (
+                    <tr key={e.id} className="border-t border-line">
+                      <td className="py-3">{e.title}</td>
+                      <td>{fmtDate(e.starts_at)}</td>
+                      <td>{sold}/{cap || "—"}</td>
+                      <td>
+                        <span className={
+                          "px-2.5 py-0.5 rounded-full text-[0.72rem] " +
+                          (e.status === "published" ? "bg-green/15 text-green" : "bg-muted-eh/15 text-muted-eh")
+                        }>
+                          {e.status}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <div className="flex items-center justify-end gap-3">
+                          <Link to="/organizer/events/$id/edit" params={{ id: e.id }} className="text-amber hover:underline text-xs">Edit</Link>
+                          <Link to="/organizer/events/$id/scan" params={{ id: e.id }} className="text-amber hover:underline text-xs">Scan</Link>
+                          <button
+                            type="button"
+                            aria-label={`Delete ${e.title}`}
+                            title="Delete event"
+                            disabled={deletingEventId !== null}
+                            onClick={() => handleDeleteEvent(e.id, e.title)}
+                            className="p-2 rounded-full text-red hover:bg-red/10 disabled:opacity-50"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

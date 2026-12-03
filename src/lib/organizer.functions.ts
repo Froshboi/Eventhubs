@@ -41,7 +41,7 @@ export const getOrganizerPayoutProfile = createServerFn({ method: "GET" })
 
 export const upsertOrganizerPayoutProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => OrganizerPayoutSchema.parse(data))
+  .validator((data) => OrganizerPayoutSchema.parse(data))
   .handler(async ({ data, context }) => {
     await ensureOrganizerRole(context.userId);
     const { error } = await context.supabase.from("organizer_profiles").upsert(
@@ -101,9 +101,16 @@ function slugify(title: string) {
 
 export const upsertEvent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => EventUpsertSchema.parse(d))
+  .validator((d) => EventUpsertSchema.parse(d))
   .handler(async ({ data, context }) => {
     await ensureOrganizerRole(context.userId);
+    const publishUntil = new Date(data.ends_at ?? data.starts_at);
+    if (Number.isNaN(publishUntil.getTime())) {
+      throw new Error("Enter a valid event date.");
+    }
+    if (data.status === "published" && publishUntil.getTime() < Date.now()) {
+      throw new Error("Past events cannot be published.");
+    }
     if (data.status === "published" && !(await hasOrganizerPayoutProfile(context.userId))) {
       throw new Error("Add your payout account before publishing an event.");
     }
@@ -144,7 +151,7 @@ const TierSchema = z.object({
 
 export const upsertTier = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => TierSchema.parse(d))
+  .validator((d) => TierSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (data.id) {
       const { error } = await context.supabase
@@ -174,11 +181,27 @@ export const upsertTier = createServerFn({ method: "POST" })
 
 export const deleteTier = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("ticket_tiers").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const deleteOrganizerEvent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: deleted, error } = await supabaseAdmin.rpc("delete_organizer_event", {
+      p_event_id: data.id,
+      p_organizer_id: context.userId,
+    });
+    if (error) throw new Error(error.message);
+    if (typeof deleted !== "boolean") {
+      throw new Error("Could not confirm whether the event was deleted");
+    }
+    return { deleted };
   });
 
 export const myOrganizerEvents = createServerFn({ method: "GET" })
@@ -195,7 +218,7 @@ export const myOrganizerEvents = createServerFn({ method: "GET" })
 
 export const getMyEvent = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: event, error } = await context.supabase
       .from("events")
@@ -256,7 +279,7 @@ export const organizerStats = createServerFn({ method: "GET" })
 
 export const checkInTicket = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z.object({ serial: z.string().min(3), eventId: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -317,7 +340,7 @@ const RequestPayoutSchema = z.object({ amount: z.number().int().min(1000) });
 
 export const requestPayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => RequestPayoutSchema.parse(d))
+  .validator((d) => RequestPayoutSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (!(await hasOrganizerPayoutProfile(context.userId))) {
       throw new Error("Add your payout account before requesting a payout.");

@@ -94,7 +94,7 @@ export const adminListOrganizers = createServerFn({ method: "GET" })
 
 export const adminGetOrganizerDetail = createServerFn({ method: "GET" })
   .middleware([requireAdmin])
-  .inputValidator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
+  .validator((d: { userId: string }) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -172,7 +172,7 @@ const ProcessPayoutSchema = z.object({ requestId: z.string().uuid(), note: z.str
 
 export const adminApprovePayout = createServerFn({ method: "POST" })
   .middleware([requireAdmin])
-  .inputValidator((d) => ProcessPayoutSchema.parse(d))
+  .validator((d) => ProcessPayoutSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("approve_organizer_payout", {
@@ -185,7 +185,7 @@ export const adminApprovePayout = createServerFn({ method: "POST" })
 
 export const adminRejectPayout = createServerFn({ method: "POST" })
   .middleware([requireAdmin])
-  .inputValidator((d) => ProcessPayoutSchema.parse(d))
+  .validator((d) => ProcessPayoutSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("reject_organizer_payout", {

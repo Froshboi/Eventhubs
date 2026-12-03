@@ -4,6 +4,7 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { useState } from "react";
 import { deleteTier, getMyEvent, upsertEvent, upsertTier } from "@/lib/organizer.functions";
 import { ngn } from "@/lib/format";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
 const qo = (id: string) =>
@@ -24,6 +25,47 @@ function EditEvent() {
 
   const [event, setEvent] = useState(data.event);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  async function handleCoverUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be under 5MB");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const { data: userData } = await supabase.auth.getUser();
+      const userId = userData.user?.id;
+      if (!userId) throw new Error("Not signed in");
+
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = `${userId}/${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await supabase.storage
+        .from("event-covers")
+        .upload(path, file, { cacheControl: "3600", upsert: false });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage
+        .from("event-covers")
+        .getPublicUrl(path);
+
+      setEvent((prev) => ({ ...prev, cover_url: publicUrlData.publicUrl }));
+      toast.success("Cover image uploaded");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function saveEvent() {
     setSaving(true);
@@ -38,6 +80,7 @@ function EditEvent() {
           venue: event.venue,
           city: event.city,
           starts_at: event.starts_at,
+          ends_at: event.ends_at ?? null,
           status: event.status as "draft" | "published" | "ended",
         },
       });
@@ -68,7 +111,7 @@ function EditEvent() {
 
       <div className="card-eh p-5 mb-6 space-y-4">
         <Field label="Title"><input className="eh-input" value={event.title} onChange={(e) => setEvent({ ...event, title: e.target.value })} /></Field>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Venue"><input className="eh-input" value={event.venue} onChange={(e) => setEvent({ ...event, venue: e.target.value })} /></Field>
           <Field label="City"><input className="eh-input" value={event.city} onChange={(e) => setEvent({ ...event, city: e.target.value })} /></Field>
         </div>
@@ -77,7 +120,25 @@ function EditEvent() {
             value={new Date(event.starts_at).toISOString().slice(0, 16)}
             onChange={(e) => setEvent({ ...event, starts_at: new Date(e.target.value).toISOString() })} />
         </Field>
-        <Field label="Cover URL"><input className="eh-input" value={event.cover_url ?? ""} onChange={(e) => setEvent({ ...event, cover_url: e.target.value })} /></Field>
+        <Field label="Cover image">
+          <div className="space-y-3">
+            {event.cover_url && (
+              <img
+                src={event.cover_url}
+                alt="Cover preview"
+                className="w-full h-48 object-cover rounded-xl border border-line"
+              />
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleCoverUpload}
+              disabled={uploading}
+              className="eh-input"
+            />
+            {uploading && <p className="text-xs text-muted-eh">Uploading...</p>}
+          </div>
+        </Field>
         <Field label="Description"><textarea rows={4} className="eh-input" value={event.description ?? ""} onChange={(e) => setEvent({ ...event, description: e.target.value })} /></Field>
         <Field label="Status">
           <select className="eh-input" value={event.status} onChange={(e) => setEvent({ ...event, status: e.target.value })}>
@@ -139,16 +200,24 @@ function TierRow({
     sort_order: tier.sort_order,
   });
   return (
-    <div className="grid grid-cols-[2fr_2fr_1fr_1fr_auto] gap-2 items-center">
-      <input className="eh-input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Name" />
-      <input className="eh-input" value={v.perk} onChange={(e) => setV({ ...v, perk: e.target.value })} placeholder="Perk (optional)" />
-      <input type="number" className="eh-input" value={v.price_ngn} onChange={(e) => setV({ ...v, price_ngn: Number(e.target.value) })} />
-      <input type="number" className="eh-input" value={v.quantity_total} onChange={(e) => setV({ ...v, quantity_total: Number(e.target.value) })} />
-      <div className="flex gap-1">
-        <button onClick={() => onSave(v)} className="btn-amber !py-2 !px-3 text-xs">Save</button>
-        <button onClick={onDelete} className="btn-ghost-eh !py-2 !px-3 text-xs">Delete</button>
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-end">
+      <Field label="Ticket name">
+        <input className="eh-input" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
+      </Field>
+      <Field label="Perk (optional)">
+        <input className="eh-input" value={v.perk} onChange={(e) => setV({ ...v, perk: e.target.value })} />
+      </Field>
+      <Field label="Price (NGN)">
+        <input type="number" min="0" className="eh-input" value={v.price_ngn} onChange={(e) => setV({ ...v, price_ngn: Number(e.target.value) })} />
+      </Field>
+      <Field label="Total tickets">
+        <input type="number" min={tier.quantity_sold || 1} className="eh-input" value={v.quantity_total} onChange={(e) => setV({ ...v, quantity_total: Number(e.target.value) })} />
+      </Field>
+      <div className="flex gap-2 sm:col-span-2 xl:col-span-1">
+        <button onClick={() => onSave(v)} className="btn-amber flex-1 justify-center !py-2 !px-3 text-xs">Save</button>
+        <button onClick={onDelete} className="btn-ghost-eh flex-1 justify-center !py-2 !px-3 text-xs">Delete</button>
       </div>
-      <div className="col-span-5 text-xs text-muted-eh">
+      <div className="text-xs text-muted-eh sm:col-span-2 xl:col-span-5">
         Sold: {tier.quantity_sold} · Revenue: {ngn(tier.quantity_sold * tier.price_ngn)}
       </div>
     </div>
