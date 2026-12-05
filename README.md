@@ -107,6 +107,8 @@ Ticket QR codes contain only the unique ticket serial. Scanning the code while s
 
 Organizers can delete events that have no order, ticket, or refund history. A delete request for an event with history keeps it as a draft instead, preserving attendee and payment records. A scheduled database job runs daily at 01:15 Nigeria time and moves past published or ended events to draft, using `ends_at` when available and otherwise the event start date. Events whose end date has passed cannot be published again.
 
+Event artwork is uploaded through the authenticated `/api/event-artwork` endpoint to the public Supabase Storage `event-artwork` bucket. Apply the storage migration before using the upload form; only users with the organizer role can upload into their own storage folder. The service worker uses a build-versioned cache for icons only, fetches navigations and JavaScript from the network, and is configured to update without requiring users to clear their browser cache.
+
 ## Merchant Payouts
 
 Organizers now have a payout profile in the dashboard. Before publishing an event, they must add:

@@ -17,6 +17,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedMyTicketsRouteImport } from './routes/_authenticated/my-tickets'
 import { Route as AuthenticatedOrganizerRouteImport } from './routes/_authenticated/organizer'
+import { Route as ApiEventArtworkRouteImport } from './routes/api.event-artwork'
 import { Route as EventsSlugRouteImport } from './routes/events.$slug'
 import { Route as AuthenticatedAdminOrganizerIdRouteImport } from './routes/_authenticated/admin.$organizerId'
 import { Route as AuthenticatedAdminPayoutsRouteImport } from './routes/_authenticated/admin.payouts'
@@ -65,6 +66,11 @@ const AuthenticatedOrganizerRoute = AuthenticatedOrganizerRouteImport.update({
   id: '/organizer',
   path: '/organizer',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiEventArtworkRoute = ApiEventArtworkRouteImport.update({
+  id: '/api/event-artwork',
+  path: '/api/event-artwork',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const EventsSlugRoute = EventsSlugRouteImport.update({
   id: '/events/$slug',
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/my-tickets': typeof AuthenticatedMyTicketsRoute
   '/organizer': typeof AuthenticatedOrganizerRoute
+  '/api/event-artwork': typeof ApiEventArtworkRoute
   '/events/$slug': typeof EventsSlugRoute
   '/admin/$organizerId': typeof AuthenticatedAdminOrganizerIdRoute
   '/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/my-tickets': typeof AuthenticatedMyTicketsRoute
   '/organizer': typeof AuthenticatedOrganizerRoute
+  '/api/event-artwork': typeof ApiEventArtworkRoute
   '/events/$slug': typeof EventsSlugRoute
   '/admin/$organizerId': typeof AuthenticatedAdminOrganizerIdRoute
   '/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/my-tickets': typeof AuthenticatedMyTicketsRoute
   '/_authenticated/organizer': typeof AuthenticatedOrganizerRoute
+  '/api/event-artwork': typeof ApiEventArtworkRoute
   '/events/$slug': typeof EventsSlugRoute
   '/_authenticated/admin/$organizerId': typeof AuthenticatedAdminOrganizerIdRoute
   '/_authenticated/admin/payouts': typeof AuthenticatedAdminPayoutsRoute
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/my-tickets'
     | '/organizer'
+    | '/api/event-artwork'
     | '/events/$slug'
     | '/admin/$organizerId'
     | '/admin/payouts'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/my-tickets'
     | '/organizer'
+    | '/api/event-artwork'
     | '/events/$slug'
     | '/admin/$organizerId'
     | '/admin/payouts'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/my-tickets'
     | '/_authenticated/organizer'
+    | '/api/event-artwork'
     | '/events/$slug'
     | '/_authenticated/admin/$organizerId'
     | '/_authenticated/admin/payouts'
@@ -239,6 +251,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiEventArtworkRoute: typeof ApiEventArtworkRoute
   EventsSlugRoute: typeof EventsSlugRoute
 }
 
@@ -299,6 +312,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/organizer'
       preLoaderRoute: typeof AuthenticatedOrganizerRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/event-artwork': {
+      id: '/api/event-artwork'
+      path: '/api/event-artwork'
+      fullPath: '/api/event-artwork'
+      preLoaderRoute: typeof ApiEventArtworkRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/events/$slug': {
       id: '/events/$slug'
@@ -414,6 +434,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiEventArtworkRoute: ApiEventArtworkRoute,
   EventsSlugRoute: EventsSlugRoute,
 }
 export const routeTree = rootRouteImport

@@ -6,7 +6,16 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
+const buildId =
+  process.env.VERCEL_DEPLOYMENT_ID ??
+  process.env.VERCEL_GIT_COMMIT_SHA ??
+  Date.now().toString(36);
+
 export default defineConfig({
+  define: {
+    __EVENTSHUB_BUILD_ID__: JSON.stringify(buildId),
+  },
+
   css: {
     transformer: "lightningcss",
   },
@@ -61,20 +70,37 @@ export default defineConfig({
 
     nitro({
       preset: "vercel",
+      routeRules: {
+        "/sw.js": {
+          headers: {
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+          },
+        },
+        "/manifest.webmanifest": {
+          headers: {
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+          },
+        },
+      },
     }),
 
     viteReact(),
 
-        VitePWA({
+    VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.js",
+      outDir: ".vercel/output/static",
       registerType: "autoUpdate",
-      injectRegister: "auto",
+      injectRegister: null,
+      includeManifestIcons: false,
 
       devOptions: {
         enabled: true,
       },
 
-      workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+      injectManifest: {
+        globPatterns: ["manifest.webmanifest"],
       },
 
       manifest: {
